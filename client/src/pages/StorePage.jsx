@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useCart } from '../context/CartContext';
+import { formatINR } from '../utils/format';
 
 const CATEGORY_CARDS = {
   'Honey & Sweeteners': { sub: 'Raw & Unprocessed', icon: Sparkles },
@@ -59,6 +60,7 @@ export default function StorePage() {
   const [allProducts, setAllProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const productRequestRef = useRef(0);
   const { items: cartItems, addItem, updateQuantity } = useCart();
 
   function getCartQty(productId) {
@@ -75,15 +77,22 @@ export default function StorePage() {
   }, []);
 
   useEffect(() => {
+    const requestId = ++productRequestRef.current;
     setLoading(true);
     const params = new URLSearchParams();
     if (urlCategory !== 'All') params.set('category', urlCategory);
     if (urlSearch.trim()) params.set('search', urlSearch.trim());
 
     apiFetch(`/products?${params.toString()}`)
-      .then((res) => setProducts(res.products || []))
-      .catch(() => setProducts([]))
-      .finally(() => setLoading(false));
+      .then((res) => {
+        if (requestId === productRequestRef.current) setProducts(res.products || []);
+      })
+      .catch(() => {
+        if (requestId === productRequestRef.current) setProducts([]);
+      })
+      .finally(() => {
+        if (requestId === productRequestRef.current) setLoading(false);
+      });
   }, [urlCategory, urlSearch]);
 
   function selectCategory(cat) {
@@ -426,7 +435,7 @@ export default function StorePage() {
                     <span className="mt-0.5 text-xs text-[#6d7465]">{product.unit}</span>
 
                     <div className="mt-auto flex items-center justify-between pt-3">
-                      <span className="text-sm font-extrabold text-[#1f2e18]">Rs. {product.price}</span>
+                      <span className="text-sm font-extrabold text-[#1f2e18]">{formatINR(product.price)}</span>
                       {outOfStock ? (
                         <button
                           disabled
@@ -494,11 +503,17 @@ export default function StorePage() {
                   className="flex items-center justify-between gap-3 rounded-xl border border-[#cfc6ad] bg-white p-3 shadow-[0_1px_3px_rgba(31,46,24,0.05)] transition-colors hover:border-[#38661d]"
                 >
                   <div className="flex items-center gap-3 overflow-hidden">
-                    <img
-                      src={item.image_url}
-                      alt={item.name}
-                      className="h-12 w-12 shrink-0 rounded-lg border border-[#f0ece0] object-cover"
-                    />
+                    {item.image_url ? (
+                      <img
+                        src={item.image_url}
+                        alt={item.name}
+                        className="h-12 w-12 shrink-0 rounded-lg border border-[#f0ece0] object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[#f0ece0] bg-[#faf9f5] text-stone-300">
+                        <Package className="h-5 w-5" />
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <Link
                         to={`/products/${item.id}`}
@@ -507,7 +522,7 @@ export default function StorePage() {
                         {item.name}
                       </Link>
                       <span className="text-[11px] text-[#6d7465]">
-                        {item.unit} • Rs. {item.price}
+                        {item.unit} • {formatINR(item.price)}
                       </span>
                     </div>
                   </div>

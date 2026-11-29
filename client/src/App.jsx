@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, Link, Outlet } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Link, Outlet, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import Navbar from './components/Navbar';
@@ -15,10 +15,27 @@ import AdminProducts from './pages/admin/AdminProducts';
 import AdminOrders from './pages/admin/AdminOrders';
 import AdminLeads from './pages/admin/AdminLeads';
 
+function RequireAuth({ children }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return <div className="flex min-h-screen items-center justify-center text-stone-500">Checking session...</div>;
+  }
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  }
+  return children;
+}
+
 function RequireAdminOnly({ children }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <div className="flex min-h-screen items-center justify-center text-stone-500">Checking permissions...</div>;
+  }
   if (user?.role !== 'ADMIN') {
-    return <Navigate to="/admin/leads" replace />;
+    return <Navigate to="/admin/login" replace />;
   }
   return children;
 }
@@ -39,22 +56,12 @@ function StoreShell() {
             <p className="mt-2 text-xs text-emerald-100/80">
               Get the best organic deals &amp; wholesale updates delivered to your inbox.
             </p>
-            <form
-              onSubmit={(e) => e.preventDefault()}
-              className="mt-4 flex max-w-sm overflow-hidden rounded-md bg-white"
+            <Link
+              to="/bulk-enquiry"
+              className="mt-4 inline-block rounded-md bg-[#f3c63f] px-4 py-2 text-xs font-extrabold uppercase text-[#1f2e18] hover:bg-[#e5b832]"
             >
-              <input
-                type="email"
-                placeholder="Enter your email"
-                className="flex-1 px-3 py-2 text-xs text-[#1f2e18] focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="bg-[#f3c63f] px-4 py-2 text-xs font-extrabold uppercase text-[#1f2e18] hover:bg-[#e5b832]"
-              >
-                Subscribe
-              </button>
-            </form>
+              Request Bulk Quote
+            </Link>
           </div>
 
           <div className="lg:col-span-2">
@@ -124,7 +131,14 @@ export default function App() {
               <Route path="/products/:id" element={<ProductDetailPage />} />
               <Route path="/bulk-enquiry" element={<BulkEnquiryPage />} />
               <Route path="/cart" element={<CartCheckoutPage />} />
-              <Route path="/orders" element={<MyOrdersPage />} />
+              <Route
+                path="/orders"
+                element={
+                  <RequireAuth>
+                    <MyOrdersPage />
+                  </RequireAuth>
+                }
+              />
               <Route path="/login" element={<LoginPage />} />
             </Route>
 

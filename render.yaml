@@ -2,13 +2,28 @@ services:
   - type: web
     name: virar-organics
     runtime: node
-    plan: free
-    buildCommand: npm install && npm --prefix client install && npm run build
+    plan: starter
+    healthCheckPath: /api/health
+    buildCommand: npm ci && npm --prefix client ci && npm run build
     startCommand: npm start
+    disk:
+      name: virar-organics-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
+      - key: NODE_VERSION
+        value: 24.13.1
       - key: NODE_ENV
         value: production
+      - key: DB_PATH
+        value: /var/data/virar_organics.sqlite
+      - key: APP_URL
+        sync: false
       - key: JWT_SECRET
         generateValue: true
-      - key: PAYMENT_WEBHOOK_SECRET
-        generateValue: true
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: ENABLE_TEST_GATEWAY
+        value: false

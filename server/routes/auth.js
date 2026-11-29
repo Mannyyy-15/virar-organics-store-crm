@@ -2,51 +2,60 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { signToken, requireAuth } = require('../middleware/auth');
+const { HttpError } = require('../http-error');
+const { readBody, readString, readEmail, readPhone } = require('../validation');
 
 const router = express.Router();
 
-router.post('/register', (req, res) => {
-  const { name, email, password, phone } = req.body;
-  if (!name || !email || !password) {
-    return res.status(400).json({ error: 'Name, email, and password are required' });
-  }
-  if (password.length < 6) {
-    return res.status(400).json({ error: 'Password must be at least 6 characters' });
+router.post('/register', async (req, res) => {
+  const body = readBody(req);
+  const name = readString(body.name, 'Name', { maxLength: 100 });
+  const email = readEmail(body.email);
+  const password = readString(body.password, 'Password', { maxLength: 200 });
+  const phone = body.phone ? readPhone(body.phone) : null;
+
+  if (password.length < 8) {
+    throw new HttpError(400, 'Password must be at least 8 characters');
   }
 
-  const normalizedEmail = email.trim().toLowerCase();
-  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail);
+  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
   if (existing) {
-    return res.status(409).json({ error: 'An account with this email already exists' });
+    throw new HttpError(409, 'An account with this email already exists');
   }
 
-  const passwordHash = bcrypt.hashSync(password, 10);
-  const result = db
-    .prepare('INSERT INTO users (name, email, password_hash, role, phone) VALUES (?, ?, ?, ?, ?)')
-    .run(name.trim(), normalizedEmail, passwordHash, 'CUSTOMER', phone ? phone.trim() : null);
+  const passwordHash = await bcrypt.hash(password, 12);
+  let result;
+  try {
+    result = db
+      .prepare('INSERT INTO users (name, email, password_hash, role, phone) VALUES (?, ?, ?, ?, ?)')
+      .run(name, email, passwordHash, 'CUSTOMER', phone);
+  } catch (err) {
+    if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+      throw new HttpError(409, 'An account with this email already exists');
+    }
+    throw err;
+  }
 
   const user = {
     id: result.lastInsertRowid,
-    name: name.trim(),
-    email: normalizedEmail,
+    name,
+    email,
     role: 'CUSTOMER',
-    phone: phone ? phone.trim() : null,
+    phone,
   };
 
   const token = signToken(user);
   res.status(201).json({ token, user });
 });
 
-router.post('/login', (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) {
-    return res.status(400).json({ error: 'Email and password are required' });
-  }
+router.post('/login', async (req, res) => {
+  const body = readBody(req);
+  const email = readEmail(body.email);
+  const password = readString(body.password, 'Password', { maxLength: 200 });
 
-  const normalizedEmail = email.trim().toLowerCase();
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(normalizedEmail);
-  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
-    return res.status(401).json({ error: 'Invalid email or password' });
+  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+    throw new HttpError(401, 'Invalid email or password');
   }
 
   const safeUser = {
@@ -65,7 +74,7 @@ router.get('/me', requireAuth, (req, res) => {
     .prepare('SELECT id, name, email, role, phone, created_at FROM users WHERE id = ?')
     .get(req.user.id);
   if (!user) {
-    return res.status(404).json({ error: 'User not found' });
+    throw new HttpError(404, 'User not found');
   }
   res.json({ user });
 });

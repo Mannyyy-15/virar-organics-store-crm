@@ -1,21 +1,30 @@
-const API_BASE = '/api';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+const TOKEN_KEY = 'vo_token';
 
 export function getToken() {
-  return localStorage.getItem('vo_token');
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
 }
 
 export function setToken(token) {
-  if (token) {
-    localStorage.setItem('vo_token', token);
-  } else {
-    localStorage.removeItem('vo_token');
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(TOKEN_KEY);
+    }
+  } catch {
+    return;
   }
 }
 
 export async function apiFetch(path, options = {}) {
   const token = getToken();
   const headers = {
-    'Content-Type': 'application/json',
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
     ...(options.headers || {}),
   };
 
@@ -33,6 +42,14 @@ export async function apiFetch(path, options = {}) {
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.status = res.status;
     err.data = data;
+
+    if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/register')) {
+      setToken(null);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('vo:unauthorized'));
+      }
+    }
+
     throw err;
   }
   return data;

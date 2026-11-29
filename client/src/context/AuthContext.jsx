@@ -5,21 +5,27 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(getToken()));
 
   useEffect(() => {
+    const handleUnauthorized = () => {
+      setToken(null);
+      setUser(null);
+    };
+    window.addEventListener('vo:unauthorized', handleUnauthorized);
+
     const token = getToken();
-    if (!token) {
-      setLoading(false);
-      return;
+    if (token) {
+      apiFetch('/auth/me')
+        .then((res) => setUser(res.user))
+        .catch(() => {
+          setToken(null);
+          setUser(null);
+        })
+        .finally(() => setLoading(false));
     }
-    apiFetch('/auth/me')
-      .then((res) => setUser(res.user))
-      .catch(() => {
-        setToken(null);
-        setUser(null);
-      })
-      .finally(() => setLoading(false));
+
+    return () => window.removeEventListener('vo:unauthorized', handleUnauthorized);
   }, []);
 
   async function login(email, password) {

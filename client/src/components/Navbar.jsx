@@ -50,8 +50,10 @@ export default function Navbar() {
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
-            aria-label="Open menu"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#e6e0cf] bg-white text-[#1f2e18] hover:bg-[#f7f4eb]"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+            aria-controls="store-navigation-drawer"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#e6e0cf] bg-white text-[#1f2e18] hover:bg-[#f7f4eb] focus-visible:ring-2 focus-visible:ring-[#38661d]"
           >
             {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -78,8 +80,9 @@ export default function Navbar() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            aria-label="Search products"
             placeholder="Search for organic honey, ghee, grains..."
-            className="flex-1 bg-transparent px-4 py-1.5 text-sm text-[#1f2e18] placeholder:text-[#8c9184] focus:outline-none"
+            className="flex-1 bg-transparent px-4 py-1.5 text-sm text-[#1f2e18] placeholder:text-[#8c9184] focus-visible:ring-2 focus-visible:ring-[#38661d] focus-visible:outline-none"
           />
           <button
             type="submit"
@@ -104,7 +107,7 @@ export default function Navbar() {
             <Link
               to="/orders"
               title="My Orders"
-              className="flex items-center gap-1.5 rounded-full border border-[#dfd9c8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1f2e18] hover:bg-[#f7f4eb]"
+               className="hidden items-center gap-1.5 rounded-full border border-[#dfd9c8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1f2e18] hover:bg-[#f7f4eb] sm:flex"
             >
               <PackageCheck className="h-4 w-4 text-[#38661d]" />
               <span className="hidden sm:inline">My Orders</span>
@@ -115,6 +118,7 @@ export default function Navbar() {
             <div className="flex items-center gap-2">
               <Link
                 to="/orders"
+                aria-label="My account"
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-[#dfd9c8] bg-white text-[#1f2e18] hover:bg-[#f7f4eb]"
                 title={user.name}
               >
@@ -122,6 +126,7 @@ export default function Navbar() {
               </Link>
               <button
                 onClick={logout}
+                aria-label="Logout"
                 title="Logout"
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-[#dfd9c8] bg-white text-[#6d7465] hover:bg-red-50 hover:text-red-600"
               >
@@ -131,6 +136,7 @@ export default function Navbar() {
           ) : (
             <Link
               to="/login"
+              aria-label="Sign in or register"
               title="Sign In / Register"
               className="flex h-9 w-9 items-center justify-center rounded-full border border-[#dfd9c8] bg-white text-[#1f2e18] hover:bg-[#f7f4eb]"
             >
@@ -140,6 +146,7 @@ export default function Navbar() {
 
           <Link
             to="/cart"
+            aria-label={`Shopping cart with ${totalCount} item${totalCount === 1 ? '' : 's'}`}
             className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#dfd9c8] bg-white text-[#1f2e18] hover:bg-[#f7f4eb]"
             title="Shopping Cart"
           >
@@ -161,13 +168,15 @@ export default function Navbar() {
         >
           <input
             type="text"
+            aria-label="Search products"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search organic products..."
-            className="flex-1 bg-transparent px-3 py-1 text-sm focus:outline-none"
+            className="flex-1 bg-transparent px-3 py-1 text-sm focus-visible:ring-2 focus-visible:ring-[#38661d] focus-visible:outline-none"
           />
           <button
             type="submit"
+            aria-label="Search"
             className="flex h-7 w-7 items-center justify-center rounded-full bg-[#38661d] text-white"
           >
             <Search className="h-3.5 w-3.5" />
@@ -177,7 +186,7 @@ export default function Navbar() {
 
       {/* Slide-down Navigation Drawer */}
       {menuOpen && (
-        <div className="border-t border-[#e6e0cf] bg-white px-4 py-4 shadow-md sm:px-8 lg:px-12">
+        <div id="store-navigation-drawer" className="border-t border-[#e6e0cf] bg-white px-4 py-4 shadow-md sm:px-8 lg:px-12">
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
             <div>
               <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#6d7465]">Store</p>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarClock, Search, Save } from 'lucide-react';
 import { apiFetch } from '../../api';
 
@@ -16,39 +16,52 @@ export default function AdminLeads() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [todayOnly, setTodayOnly] = useState(false);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [edits, setEdits] = useState({});
   const [savingId, setSavingId] = useState(null);
+  const requestRef = useRef(0);
 
-  async function loadLeads() {
+  const loadLeads = useCallback(async () => {
+    const requestId = ++requestRef.current;
     setLoading(true);
+    setError('');
     try {
       const params = new URLSearchParams();
       if (statusFilter !== 'All') params.set('status', statusFilter);
       if (todayOnly) params.set('todayFollowUps', 'true');
-      if (search.trim()) params.set('search', search.trim());
+      if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
       const res = await apiFetch(`/crm/leads?${params.toString()}`);
-      setLeads(res.leads);
-      const initialEdits = {};
-      res.leads.forEach((l) => {
-        initialEdits[l.id] = {
-          status: l.status,
-          notes: l.notes || '',
-          follow_up_date: l.follow_up_date || '',
-        };
+      if (requestId !== requestRef.current) return;
+      const incoming = res.leads || [];
+      setLeads(incoming);
+      setEdits((prev) => {
+        const next = { ...prev };
+        incoming.forEach((lead) => {
+          next[lead.id] = {
+            status: prev[lead.id]?.status ?? lead.status,
+            notes: prev[lead.id]?.notes ?? lead.notes ?? '',
+            follow_up_date: prev[lead.id]?.follow_up_date ?? lead.follow_up_date ?? '',
+          };
+        });
+        return next;
       });
-      setEdits(initialEdits);
     } catch (err) {
-      setError(err.message);
+      if (requestId === requestRef.current) setError(err.message);
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) setLoading(false);
     }
-  }
+  }, [statusFilter, todayOnly, debouncedSearch]);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timeout);
+  }, [search]);
 
   useEffect(() => {
     loadLeads();
-  }, [statusFilter, todayOnly, search]);
+  }, [loadLeads]);
 
   function updateField(id, field, value) {
     setEdits((prev) => ({

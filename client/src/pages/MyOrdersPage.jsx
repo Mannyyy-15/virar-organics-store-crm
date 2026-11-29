@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Package, CheckCircle2 } from 'lucide-react';
+import { Package, CheckCircle2, AlertCircle } from 'lucide-react';
 import { apiFetch } from '../api';
+import { formatINR } from '../utils/format';
 
 const STATUS_BADGE = {
   Pending: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -14,26 +15,56 @@ const STATUS_BADGE = {
 export default function MyOrdersPage() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [searchParams] = useSearchParams();
   const paymentSuccess = searchParams.get('payment') === 'success';
   const orderParam = searchParams.get('order') || searchParams.get('placed');
 
   useEffect(() => {
     apiFetch('/orders/my')
-      .then((res) => setOrders(res.orders))
-      .catch(() => setOrders([]))
+      .then((res) => setOrders(res.orders || []))
+      .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
+
+  const matchingOrder = orders.find((order) => order.order_number === orderParam);
+  const showPaidBanner = paymentSuccess && matchingOrder?.payment_status === 'PAID';
+  const showPlacedBanner = Boolean(orderParam) && !paymentSuccess && Boolean(matchingOrder);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
       <h1 className="mb-6 text-2xl font-bold text-stone-900">My Orders</h1>
 
-      {(paymentSuccess || orderParam) && (
+      {error && (
+        <div className="mb-6 flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <AlertCircle className="h-5 w-5 shrink-0" />
+          <span>Could not load orders: {error}</span>
+        </div>
+      )}
+
+      {showPaidBanner && (
         <div className="mb-6 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
           <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
           <span>
-            Order <strong>{orderParam}</strong> has been {paymentSuccess ? 'paid and confirmed!' : 'placed!'}
+            Order <strong>{matchingOrder.order_number}</strong> has been paid and confirmed!
+          </span>
+        </div>
+      )}
+
+      {showPlacedBanner && (
+        <div className="mb-6 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+          <span>
+            Order <strong>{matchingOrder.order_number}</strong> has been placed!
+          </span>
+        </div>
+      )}
+
+      {paymentSuccess && !loading && matchingOrder && !showPaidBanner && (
+        <div className="mb-6 flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <AlertCircle className="h-5 w-5 shrink-0 text-amber-600" />
+          <span>
+            Payment for <strong>{matchingOrder.order_number}</strong> is still being confirmed. Refresh shortly.
           </span>
         </div>
       )}
@@ -79,7 +110,7 @@ export default function MyOrdersPage() {
                     <span>
                       {item.product_name} × {item.quantity}
                     </span>
-                    <span className="font-medium">₹{item.subtotal}</span>
+                    <span className="font-medium">{formatINR(item.subtotal)}</span>
                   </div>
                 ))}
               </div>
@@ -88,7 +119,7 @@ export default function MyOrdersPage() {
                 <span className="text-xs text-stone-500">
                   Deliver to: {order.shipping_address}, {order.city} - {order.pincode}
                 </span>
-                <span className="font-bold text-stone-900">Total: ₹{order.total_amount}</span>
+                <span className="font-bold text-stone-900">Total: {formatINR(order.total_amount)}</span>
               </div>
             </div>
           ))}

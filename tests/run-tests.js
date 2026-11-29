@@ -187,7 +187,113 @@ async function runTests() {
     assert.equal(orderCheck.data.order.payment_status, 'PAID');
     console.log('   ✔ Webhook marked order Paid and prevented duplicate processing');
 
-    console.log('5. Testing Bulk Order Enquiry -> Auto Lead Creation...');
+    console.log('5. Testing webhook amount, signature, and session validation...');
+    const secureProdRes = await req('/admin/products', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        name: 'Secure Payment Test Honey',
+        category: 'Honey & Sweeteners',
+        description: 'Webhook validation test product',
+        price: 750,
+        unit: '500g',
+        stock: 2,
+      },
+    });
+    assert.equal(secureProdRes.status, 201);
+    const secureProdId = secureProdRes.data.product.id;
+
+    const secureOrderRes = await req('/orders', {
+      method: 'POST',
+      token: custToken,
+      body: {
+        ...orderPayload,
+        items: [{ product_id: secureProdId, quantity: 1 }],
+      },
+    });
+    assert.equal(secureOrderRes.status, 201);
+    const secureOrder = secureOrderRes.data.order;
+
+    const sessionRes = await req('/payments/create-session', {
+      method: 'POST',
+      token: custToken,
+      body: { order_id: secureOrder.id },
+    });
+    assert.equal(sessionRes.status, 200);
+
+    const badAmountBody = {
+      id: 'evt_bad_amount_001',
+      type: 'payment.succeeded',
+      data: {
+        order_id: secureOrder.id,
+        payment_id: 'pay_bad_amount',
+        session_id: sessionRes.data.sessionId,
+        amount: 1,
+      },
+    };
+    const badAmountSig = signTestWebhook(JSON.stringify(badAmountBody));
+    const badAmountRes = await req('/webhooks/payment', {
+      method: 'POST',
+      headers: { 'x-webhook-signature': badAmountSig },
+      body: badAmountBody,
+    });
+    assert.equal(badAmountRes.status, 400, 'Webhook with wrong amount must be rejected');
+
+    const shortSigRes = await req('/webhooks/payment', {
+      method: 'POST',
+      headers: { 'x-webhook-signature': 'bad' },
+      body: badAmountBody,
+    });
+    assert.equal(shortSigRes.status, 401, 'Short signature must return 401 instead of a server error');
+
+    const wrongSessionBody = {
+      ...badAmountBody,
+      id: 'evt_bad_session_001',
+      data: { ...badAmountBody.data, session_id: 'some_other_session', amount: secureOrder.total_amount },
+    };
+    const wrongSessionSig = signTestWebhook(JSON.stringify(wrongSessionBody));
+    const wrongSessionRes = await req('/webhooks/payment', {
+      method: 'POST',
+      headers: { 'x-webhook-signature': wrongSessionSig },
+      body: wrongSessionBody,
+    });
+    assert.equal(wrongSessionRes.status, 400, 'Webhook from another session must be rejected');
+
+    const secureOrderCheck = await req(`/orders/${secureOrder.id}`, { token: custToken });
+    assert.equal(secureOrderCheck.data.order.status, 'Pending');
+    assert.equal(secureOrderCheck.data.order.payment_status, 'UNPAID');
+
+    const validBody = {
+      ...badAmountBody,
+      id: 'evt_valid_001',
+      data: { ...badAmountBody.data, session_id: sessionRes.data.sessionId, amount: secureOrder.total_amount },
+    };
+    const validSig = signTestWebhook(JSON.stringify(validBody));
+    const validRes = await req('/webhooks/payment', {
+      method: 'POST',
+      headers: { 'x-webhook-signature': validSig },
+      body: validBody,
+    });
+    assert.equal(validRes.status, 200);
+    assert.equal(validRes.data.updated, true);
+    console.log('   ✔ Webhooks reject wrong amount, short signature, and wrong session');
+
+    console.log('6. Testing malformed input handling...');
+    const badLogin = await req('/auth/login', {
+      method: 'POST',
+      body: { email: 12345, password: 'Admin@123' },
+    });
+    assert.equal(badLogin.status, 400, 'Non-string email must return 400');
+
+    const badOrder = await req('/orders', {
+      method: 'POST',
+      token: custToken,
+      body: { ...orderPayload, items: 'not-an-array' },
+    });
+    assert.equal(badOrder.status, 400, 'Non-array cart must return 400');
+    console.log('   ✔ Malformed input returns 400 instead of 500');
+
+    console.log('7. Testing Bulk Order Enquiry -> Auto Lead Creation...');
     const enqRes = await req('/enquiries', {
       method: 'POST',
       body: {

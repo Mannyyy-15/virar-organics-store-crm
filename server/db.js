@@ -2,7 +2,9 @@ const Database = require('better-sqlite3');
 const fs = require('fs');
 const path = require('path');
 
-const dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'virar_organics.sqlite');
+const dbPath = process.env.DB_PATH
+  ? path.resolve(process.env.DB_PATH)
+  : path.join(__dirname, '..', 'data', 'virar_organics.sqlite');
 const dbDir = path.dirname(dbPath);
 if (!fs.existsSync(dbDir)) {
   fs.mkdirSync(dbDir, { recursive: true });
@@ -113,5 +115,17 @@ function initSchema() {
 }
 
 initSchema();
+
+function columnExists(table, column) {
+  return db.pragma(`table_info(${table})`).some((entry) => entry.name === column);
+}
+
+if (!columnExists('orders', 'reserved_until')) {
+  db.exec('ALTER TABLE orders ADD COLUMN reserved_until TEXT');
+}
+
+if (!columnExists('orders', 'refund_id')) {
+  db.exec('ALTER TABLE orders ADD COLUMN refund_id TEXT');
+}
 
 module.exports = db;

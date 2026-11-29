@@ -3,6 +3,10 @@ const bcrypt = require('bcryptjs');
 const db = require('./db');
 
 function seed() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Refusing to seed a production database. Use npm run create-admin instead.');
+  }
+
   const existingUsers = db.prepare('SELECT COUNT(*) AS count FROM users').get().count;
   if (existingUsers > 0) {
     console.log('Database already seeded. Skipping.');

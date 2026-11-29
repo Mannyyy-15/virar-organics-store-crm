@@ -10,7 +10,7 @@ export default function AdminLoginPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const { login } = useAuth();
+  const { login, logout } = useAuth();
   const navigate = useNavigate();
 
   async function handleSubmit(e) {
@@ -20,6 +20,7 @@ export default function AdminLoginPage() {
     try {
       const user = await login(email, password);
       if (user.role !== 'ADMIN' && user.role !== 'SALES_EXECUTIVE') {
+        logout();
         setError('Access denied: This portal is for Admin and Sales Executive staff only.');
         return;
       }

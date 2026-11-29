@@ -9,18 +9,33 @@ export default function AdminDashboard() {
   const [metrics, setMetrics] = useState(null);
   const [todayLeads, setTodayLeads] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([
-      apiFetch('/crm/dashboard'),
-      apiFetch('/crm/leads?todayFollowUps=true'),
-    ])
-      .then(([dashRes, leadsRes]) => {
-        setMetrics(dashRes.metrics);
-        setTodayLeads(leadsRes.leads);
+    let active = true;
+    const dashboardRequest = apiFetch('/crm/dashboard')
+      .then((res) => {
+        if (active) setMetrics(res.metrics);
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (active) setError('Could not load dashboard metrics.');
+      });
+
+    const leadsRequest = apiFetch('/crm/leads?todayFollowUps=true')
+      .then((res) => {
+        if (active) setTodayLeads(res.leads || []);
+      })
+      .catch(() => {
+        if (active) setError('Could not load today’s follow-ups.');
+      });
+
+    Promise.allSettled([dashboardRequest, leadsRequest]).then(() => {
+      if (active) setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (loading) {
@@ -31,6 +46,13 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-6">
+      {error && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
+          <span>{error}</span>
+        </div>
+      )}
+
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {isAdmin && (

@@ -10,12 +10,12 @@ import {
   Truck,
   ShieldCheck,
   RotateCcw,
-  Star,
   ChevronRight,
   MessageSquarePlus,
 } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useCart } from '../context/CartContext';
+import { formatINR } from '../utils/format';
 
 export default function ProductDetailPage() {
   const { id } = useParams();
@@ -130,10 +130,6 @@ export default function ProductDetailPage() {
               <span className="rounded-full border border-[#e6e0cf] bg-[#f7f4eb] px-3 py-1 text-xs font-bold text-[#38661d]">
                 {product.category}
               </span>
-              <div className="flex items-center gap-1 text-xs font-semibold text-[#6d7465]">
-                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                <span>4.9 (Verified Farm Batch)</span>
-              </div>
             </div>
 
             <h1 className="font-serif-display mt-4 text-3xl font-bold leading-tight text-[#1f2e18] sm:text-4xl">
@@ -141,7 +137,7 @@ export default function ProductDetailPage() {
             </h1>
 
             <div className="mt-4 flex flex-wrap items-baseline gap-3 border-b border-[#ece7d8] pb-4">
-              <span className="text-3xl font-extrabold text-[#38661d]">Rs. {product.price}</span>
+              <span className="text-3xl font-extrabold text-[#38661d]">{formatINR(product.price)}</span>
               <span className="text-sm font-medium text-[#6d7465]">/ {product.unit}</span>
               <span className="ml-auto text-xs font-semibold text-[#6d7465]">Inclusive of all taxes</span>
             </div>
@@ -295,14 +291,20 @@ export default function ProductDetailPage() {
                 to={`/products/${item.id}`}
                 className="flex flex-col rounded-xl border border-[#e6e0cf] bg-white p-3.5 transition-all hover:border-[#38661d]/50 hover:shadow-sm"
               >
-                <img
-                  src={item.image_url}
-                  alt={item.name}
-                  className="mb-3 h-36 w-full rounded-lg border border-[#f0ece0] object-cover"
-                />
+                {item.image_url ? (
+                  <img
+                    src={item.image_url}
+                    alt={item.name}
+                    className="mb-3 h-36 w-full rounded-lg border border-[#f0ece0] object-cover"
+                  />
+                ) : (
+                  <div className="mb-3 flex h-36 items-center justify-center rounded-lg border border-[#f0ece0] bg-[#faf9f5] text-stone-300">
+                    <Package className="h-8 w-8" />
+                  </div>
+                )}
                 <span className="line-clamp-1 text-sm font-bold text-[#1f2e18]">{item.name}</span>
                 <span className="mt-0.5 text-xs text-[#6d7465]">{item.unit}</span>
-                <span className="mt-2 text-sm font-extrabold text-[#38661d]">Rs. {item.price}</span>
+                <span className="mt-2 text-sm font-extrabold text-[#38661d]">{formatINR(item.price)}</span>
               </Link>
             ))}
           </div>
